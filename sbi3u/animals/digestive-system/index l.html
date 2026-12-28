@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bile and fat: with and without a gallbladder</title>
+<style>
+:root{--bg:#f5f7f2;--card:#fff;--tx:#1c261f;--mu:#56645a;--ln:#d3dcd2}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141915;--card:#1d231f;--tx:#e8ede7;--mu:#a3b0a5;--ln:#343d36}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1150px;margin:auto;padding:1.2rem}
+h1{font:700 clamp(1.6rem,4vw,2.6rem)/1.2 Georgia,serif;margin:0}
+h2{font:700 1.4rem Georgia,serif;margin:0}
+p{color:var(--mu);max-width:48rem}
+.bar,.two{display:flex;flex-wrap:wrap;gap:1.2rem}
+.bar{align-items:end;margin-bottom:1rem}
+label{display:grid;color:var(--mu)}
+input{accent-color:#8fb93f;width:14rem}
+button{font:inherit;padding:.6rem 1.4rem;border:1px solid var(--tx);border-radius:8px;background:none;color:inherit;cursor:pointer}
+section{flex:1 1 320px;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:1rem}
+canvas{width:100%;background:#151a16;border-radius:8px}
+.r{display:flex;justify-content:space-between;margin:.3rem 0}
+.m{height:12px;background:var(--ln);border-radius:6px;overflow:hidden}.m div{height:100%;width:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Bile and fat: with and without a gallbladder</h1>
+<p>The same fatty meal moves through the duodenum in both panels. Bile breaks big fat globules into tiny droplets so lipase can reach them. Watch how much gets broken up before the meal moves on.</p>
+<div class="bar">
+<label>Fat in the meal<input id="fat" type="range" min="4" max="14" value="11"></label>
+<label>Simulation speed<input id="spd" type="range" min="0.3" max="3" step="0.1" value="1"></label>
+<button id="eat">Eat a meal</button><button id="pause">Pause</button>
+</div>
+<div class="two" id="two"></div>
+<p><small>Simplified model with illustrative percentages. Many people digest fat reasonably well after gallbladder removal as the body adjusts; trouble is more likely after large, fatty meals.</small></p>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const P=[1,0].map(gb=>{
+ const s=document.createElement('section');
+ s.innerHTML=`<h2>Gallbladder ${gb?'intact':'removed'}</h2><p>${gb?'Bile is stored and concentrated, then released in a burst when fat arrives. Between meals, the liver keeps making bile, which backs up into the gallbladder and is concentrated. Refilling takes hours in the body; here it takes seconds.':'The liver is the only source. Bile drips in at a steady, low rate with nothing stored.'}</p><canvas width="600" height="310" role="img" aria-label="Liver, bile duct and duodenum"></canvas><div class="r">Stored bile left<b></b></div><div class="r">Fat broken into fine droplets<b></b></div><div class="m"><div style="background:${gb?'#8ccba6':'#dc9066'}"></div></div><div class="r">Fat that moved on still in large globules<b></b></div>`;
+ $('two').append(s);
+ return{gb,g:s.querySelector('canvas').getContext('2d'),out:s.querySelectorAll('b'),m:s.querySelector('.m div'),fat:[],bile:[],store:1,wait:0,t:0,total:0,fine:0,big:0}});
+let paused=false,last=0;
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause'};
+$('eat').onclick=()=>P.forEach(p=>{const n=+$('fat').value;p.fat=[];p.bile=[];p.t=p.wait=p.fine=p.big=0;p.total=n*324;
+ for(let i=0;i<n;i++)p.fat.push({x:20-i*22,y:215+(i*37)%60,r:18})});
+function step(p,dt){
+ p.t+=dt;p.wait+=dt;
+ const add=()=>p.bile.push({x:360,y:185,n:3,v:(Math.random()-.5)*40});
+ if(p.gb&&!p.fat.length)p.store=Math.min(1,p.store+dt/20);
+ if(!p.gb){if(p.wait>.55){p.wait=0;add()}}
+ else if(p.fat.length&&p.t>2&&p.store>0&&p.wait>.04){p.wait=0;add();p.store=Math.max(0,p.store-.01)}
+ else if(p.fat.length&&p.store===0&&p.wait>.55){p.wait=0;add()}
+ for(const b of p.bile){
+  const f=b.n&&p.fat.find(f=>f.r>5&&f.x>260);
+  if(f){const dx=f.x-b.x,dy=f.y-b.y,d=Math.hypot(dx,dy)||1;b.x+=dx/d*200*dt;b.y+=dy/d*200*dt;
+   if(d<f.r){b.n--;f.r/=Math.SQRT2;p.fat.push({x:f.x+6,y:200+Math.random()*80,r:f.r})}}
+  else{b.x+=60*dt;b.y=Math.max(195,Math.min(285,b.y+(b.y<200?60:b.v)*dt))}}
+ p.bile=p.bile.filter(b=>b.x<590);
+ p.fat=p.fat.filter(f=>{f.x+=34*dt;if(f.x<590)return true;f.r>5?p.big+=f.r*f.r:p.fine+=f.r*f.r;return false});
+}
+function draw(p){
+ const g=p.g,oval=(x,y,a,b,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()},text=(s,x,y)=>{g.fillStyle='#e8ede7';g.font='15px system-ui';g.fillText(s,x,y)};
+ g.clearRect(0,0,600,310);
+ g.fillStyle='#3a302d';g.beginPath();g.roundRect(8,185,584,105,35);g.fill();
+ g.strokeStyle='#a3c455';g.lineWidth=6;g.beginPath();g.moveTo(130,55);g.lineTo(360,55);g.lineTo(360,185);g.moveTo(220,55);g.lineTo(220,85);g.stroke();
+ oval(90,52,65,40,'#9b6050');text('Liver',72,112);
+ if(p.gb){oval(220,110,20,32,'#2f3a31');oval(220,110,20*p.store,32*p.store,'#6f9a3e')}
+ else{g.setLineDash([6,5]);g.strokeStyle='#a3b0a5';g.lineWidth=2;g.beginPath();g.ellipse(220,110,20,32,0,0,7);g.stroke();g.setLineDash([])}
+ text(p.gb?'Gallbladder':'Gallbladder removed',p.gb?178:150,165);text('Bile duct',372,115);text('Duodenum',14,175);text('→ rest of small intestine',405,305);
+ if(p.gb){
+  g.setLineDash([5,6]);g.strokeStyle='#7f9a45';g.lineWidth=2;g.beginPath();g.moveTo(575,188);g.lineTo(575,18);g.lineTo(120,18);g.stroke();g.setLineDash([]);
+  text('Bile salts return from the ileum in blood',250,37);
+  if(!p.fat.length){g.fillStyle='#e07a5f';g.fillRect(348,176,24,7);text('Valve closed',372,162);
+   if(p.store<1){for(let i=0;i<5;i++){const d=(p.t*50+i*28)%140;oval(d<90?130+d:220,d<90?55:d+-35,4,4,'#e4ff9a')}text('Refilling and',250,85);text('concentrating',250,103)}}
+ }
+ p.fat.forEach(f=>{if(f.x>0)oval(f.x,f.y,f.r,f.r,'#f0c542')});
+ p.bile.forEach(b=>oval(b.x,b.y,3,3,'#b5e655'));
+ const pct=a=>p.total?Math.round(100*a/p.total):0;
+ const fine=pct(p.fine+p.fat.reduce((a,f)=>a+(f.r>5?0:f.r*f.r),0));
+ p.out[0].textContent=p.gb?Math.max(0,Math.round(p.store*100))+'%':'none';
+ p.out[1].textContent=fine+'%';p.m.style.width=fine+'%';p.out[2].textContent=pct(p.big)+'%';
+}
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0)*$('spd').value;last=ts;P.forEach(p=>{if(!paused)step(p,dt);draw(p)});requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
