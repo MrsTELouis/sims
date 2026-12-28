@@ -1,0 +1,438 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Breathing Mechanics</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: simulation stage (front + side views, trace) on the left, narration panel on the right.
+   Palette: anatomical bone / muscle / lung tones on cool slate; blue = inhale, amber = exhale. */
+:root{
+  --bg:#edf2f4; --panel:#ffffff; --stage:#f8fbfc; --ink:#13232b; --muted:#566a74; --line:#d2dde2;
+  --accent:#0b7a86; --accent-ink:#ffffff;
+  --inh:#2569c4; --exh:#c4691a;
+  --bone:#e6dccb; --bone-line:#a8997f; --rib:#cdbfa6; --spine:#d3d9dc;
+  --muscle:#c44b4b; --muscle-dim:#dcaaa5; --dia:#b8454f;
+  --lung:#f0b8b3; --lung-line:#c9807c; --pleura:#6fa6d8; --airway:#b9ccd6;
+  --belly:#f7e5dc; --belly-line:#d6b2a3; --air:#1f86c7;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d171c; --panel:#142129; --stage:#101c22; --ink:#e5eef1; --muted:#94a7b0; --line:#25373f;
+  --accent:#4cc3cf; --accent-ink:#06191c; --inh:#6aa6ff; --exh:#f0a45d;
+  --bone:#4a4538; --bone-line:#8c8266; --rib:#8a8068; --spine:#2c3a42;
+  --muscle:#e0605d; --muscle-dim:#6c3f41; --dia:#d9606c;
+  --lung:#7a4a4e; --lung-line:#b27a7d; --pleura:#4d86bd; --airway:#47606c;
+  --belly:#2a2326; --belly-line:#5b484c; --air:#6fd0ff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d171c; --panel:#142129; --stage:#101c22; --ink:#e5eef1; --muted:#94a7b0; --line:#25373f;
+  --accent:#4cc3cf; --accent-ink:#06191c; --inh:#6aa6ff; --exh:#f0a45d;
+  --bone:#4a4538; --bone-line:#8c8266; --rib:#8a8068; --spine:#2c3a42;
+  --muscle:#e0605d; --muscle-dim:#6c3f41; --dia:#d9606c;
+  --lung:#7a4a4e; --lung-line:#b27a7d; --pleura:#4d86bd; --airway:#47606c;
+  --belly:#2a2326; --belly-line:#5b484c; --air:#6fd0ff; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;
+  padding-block:18px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto}
+h1{font-size:24px;font-weight:600;margin:0 0 2px;letter-spacing:-.01em;text-wrap:balance}
+.sub{margin:0 0 14px;color:var(--muted);max-width:70ch}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:14px;align-items:start}
+@media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+.stage,.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.stage{padding:12px;min-width:0}
+.controls{display:flex;flex-direction:column;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+.row label.k{font-size:12px;color:var(--muted);min-width:96px}
+.btn,.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--stage);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer}
+.btn:hover,.chip:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;min-width:84px}
+.chip{padding:4px 9px;font-family:var(--mono);font-size:12px}
+.chip.on{border-color:var(--accent);color:var(--accent);font-weight:500}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{accent-color:var(--accent);flex:1 1 160px;min-width:120px}
+output{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.opts label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg label{padding:5px 11px;background:var(--stage);cursor:pointer;font-size:13px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink);font-weight:600}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.views{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:10px}
+@media (max-width:620px){.views{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;background:var(--stage);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0}
+figcaption{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;padding:2px 0 0}
+svg{display:block;width:100%;height:auto}
+.lbl{font:11px var(--sans);fill:var(--muted)}
+.ldr{stroke:var(--muted);stroke-width:.8;opacity:.7}
+.chartbox{margin-top:10px;background:var(--stage);border:1px solid var(--line);border-radius:8px;padding:6px}
+.ct{font:10.5px var(--mono);fill:var(--muted)}
+.card{padding:14px;margin-bottom:12px}
+.card:last-child{margin-bottom:0}
+.kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.phase h2{margin:2px 0 4px;font-size:20px;font-weight:600;transition:color .2s}
+.phase p{margin:0;color:var(--muted)}
+.reads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.reads div{border-left:3px solid var(--line);padding-left:8px}
+.reads span{display:block;font-size:11px;color:var(--muted)}
+.reads b{font:500 18px var(--mono);font-variant-numeric:tabular-nums}
+.reads small{font:11px var(--mono);color:var(--muted)}
+.gauge{margin-top:12px}
+.gl{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+.gl b{font:500 12px var(--mono);font-variant-numeric:tabular-nums}
+.track{position:relative;height:12px;background:var(--stage);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:4px 0 2px}
+.track .fill{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--inh)}
+.track .zero{position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--muted);z-index:2}
+.ticks{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--muted)}
+.steps h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.steps ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;padding:6px 8px;border-radius:6px;color:var(--muted);font-size:13px;border:1px solid transparent}
+.steps li::before{content:counter(s);font:500 12px var(--mono);color:var(--muted);padding-top:1px}
+.steps li.done{color:var(--ink)}
+.steps li.now{color:var(--ink);border-color:var(--accent);background:var(--stage)}
+.steps li.now::before{color:var(--accent);font-weight:600}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Breathing Mechanics</h1>
+  <p class="sub">One breath, shown as chest structure, muscle action, pressure and airflow. Slow it down, pause at each phase and talk through the steps on the right.</p>
+</header>
+<div class="layout">
+<section class="stage" aria-label="Simulation">
+  <div class="controls">
+    <div class="row">
+      <button id="play" class="btn primary" type="button">Pause</button>
+      <button id="back" class="btn" type="button">&#9664; Phase</button>
+      <button id="next" class="btn" type="button">Phase &#9654;</button>
+      <div class="seg" role="radiogroup" aria-label="Breathing depth">
+        <label><input type="radio" name="mode" value="quiet" checked>Quiet breathing</label>
+        <label><input type="radio" name="mode" value="deep">Deep breathing</label>
+      </div>
+    </div>
+    <div class="row">
+      <label class="k" for="speed">Speed</label>
+      <input id="speed" type="range" min="0.05" max="2" step="0.05" value="0.5">
+      <output id="speedOut" for="speed"></output>
+      <span class="row" style="gap:4px" id="chips">
+        <button class="chip" type="button" data-sp="0.1">0.1&times;</button>
+        <button class="chip" type="button" data-sp="0.25">0.25&times;</button>
+        <button class="chip" type="button" data-sp="0.5">0.5&times;</button>
+        <button class="chip" type="button" data-sp="1">1&times;</button>
+      </span>
+    </div>
+    <div class="row">
+      <label class="k" for="scrub">Position in breath</label>
+      <input id="scrub" type="range" min="0" max="1000" value="0">
+    </div>
+    <div class="row opts">
+      <label><input type="checkbox" id="optPause"> Pause at the end of each phase</label>
+      <label><input type="checkbox" id="optLabels" checked> Labels</label>
+      <label><input type="checkbox" id="optAir" checked> Airflow</label>
+      <label><input type="checkbox" id="optTint" checked> Pressure colour</label>
+    </div>
+  </div>
+  <div class="views">
+    <figure><svg id="front" viewBox="0 0 520 470" role="img" aria-label="Front view of the chest: ribs, intercostal muscles, diaphragm and lungs during breathing"></svg><figcaption>Front view</figcaption></figure>
+    <figure><svg id="side" viewBox="0 0 300 470" role="img" aria-label="Side view of the chest: sternum, ribs, diaphragm and lungs during breathing"></svg><figcaption>Side view</figcaption></figure>
+  </div>
+  <div class="chartbox"><svg id="chart" viewBox="0 0 640 210" role="img" aria-label="Lung volume and alveolar pressure over one breath"></svg></div>
+</section>
+<aside>
+  <div class="card phase"><div class="kicker" id="phaseKicker">Phase 1 of 4</div><h2 id="phaseName">Inhalation</h2><p id="phaseText"></p></div>
+  <div class="card">
+    <div class="reads">
+      <div><span>Lung volume</span><b id="rVol">2400</b> <small>mL</small></div>
+      <div><span>Airflow</span><b id="rFlow">0.00</b> <small>L/s</small></div>
+      <div><span>Alveolar pressure</span><b id="rAlv">0.0</b> <small>cmH&#8322;O</small></div>
+      <div><span>Pleural pressure</span><b id="rPl">-5.0</b> <small>cmH&#8322;O</small></div>
+    </div>
+    <div class="gauge">
+      <div class="gl"><span>Inside lungs vs atmosphere</span><b id="gAlvVal"></b></div>
+      <div class="track"><i class="zero"></i><i class="fill" id="gAlv"></i></div>
+      <div class="ticks"><span>&minus;2 (air drawn in)</span><span>0</span><span>+2 (air pushed out)</span></div>
+    </div>
+    <div class="gauge">
+      <div class="gl"><span>Pleural space (between lung and chest wall)</span><b id="gPlVal"></b></div>
+      <div class="track"><i class="fill" id="gPl" style="left:0;background:var(--pleura)"></i></div>
+      <div class="ticks"><span>0</span><span>&minus;6</span><span>&minus;12</span></div>
+    </div>
+    <p class="note">Pressures are gauge values: 0 is the air pressure outside the body. Typical resting values, in cmH&#8322;O.</p>
+  </div>
+  <div class="card steps"><h3 id="stepsTitle">What is happening</h3><ol id="stepList"></ol></div>
+</aside>
+</div>
+</div>
+<script>
+(function(){
+var NS='http://www.w3.org/2000/svg';
+function $(i){return document.getElementById(i)}
+function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function grp(p){return el('g',{},p)}
+function clamp(x){return x<0?0:x>1?1:x}
+var seed=7;function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
+var MODES={
+  quiet:{A:1,drop:14,ribW:.045,lift:10,vol:500,sx:10,belly:8,n:34},
+  deep:{A:1.9,drop:30,ribW:.09,lift:20,vol:2500,sx:20,belly:16,n:72}};
+var mode='quiet',m=MODES.quiet,T=6,BND=[0,.38,.44,.94,1];
+function ease(x){x=clamp(x);return .5-.5*Math.cos(Math.PI*x)}
+function breath(u){
+  var ph,x,b,f,d,w;
+  if(u<BND[1]){ph=0;x=u/BND[1];b=ease(x);f=Math.sin(Math.PI*x);d=Math.PI/2*f/(BND[1]*T)}
+  else if(u<BND[2]){ph=1;x=(u-BND[1])/(BND[2]-BND[1]);b=1;f=0;d=0}
+  else if(u<BND[3]){ph=2;w=BND[3]-BND[2];x=(u-BND[2])/w;b=1-ease(x);f=-Math.sin(Math.PI*x);d=Math.PI/2*f/(w*T)}
+  else{ph=3;x=(u-BND[3])/(1-BND[3]);b=0;f=0;d=0}
+  return {b:b,ph:ph,x:x,f:f,d:d};
+}
+/* ---------- front view ---------- */
+var F=$('front'),cx=260,RIBW=[78,104,124,138,146,148,142];
+var gSp=grp(F),gAbd=grp(F),gSt=grp(F),gLu=grp(F),gAw=grp(F),gAir=grp(F),gRib=grp(F),gIC=grp(F),gDia=grp(F),gArr=grp(F),gLab=grp(F);
+for(var i=0;i<16;i++)el('rect',{x:cx-13,y:84+i*21,width:26,height:16,rx:4,fill:'var(--spine)'},gSp);
+var abd=el('path',{fill:'var(--belly)',stroke:'var(--belly-line)','stroke-width':1.5},gAbd);
+var stern=el('rect',{x:cx-11,width:22,height:190,rx:7,fill:'var(--bone)',stroke:'var(--bone-line)','stroke-width':1.5},gSt);
+var lung=[],tint=[];
+[-1,1].forEach(function(){lung.push(el('path',{fill:'var(--lung)',stroke:'var(--pleura)','stroke-width':2.2,'stroke-linejoin':'round'},gLu))});
+[-1,1].forEach(function(){tint.push(el('path',{opacity:0},gLu))});
+function ln(x1,y1,x2,y2,w,p,c){return el('line',{x1:x1,y1:y1,x2:x2,y2:y2,stroke:c||'var(--airway)','stroke-width':w,'stroke-linecap':'round'},p)}
+ln(cx,34,cx,102,13,gAw);
+[-1,1].forEach(function(s){ln(cx,100,cx+s*26,138,8,gAw);ln(cx+s*26,138,cx+s*52,178,5,gAw);ln(cx+s*26,138,cx+s*36,198,5,gAw);ln(cx+s*52,178,cx+s*80,202,3.5,gAw)});
+var ribs=[];
+for(i=0;i<7;i++)[-1,1].forEach(function(){ribs.push(el('path',{fill:'none',stroke:'var(--rib)','stroke-width':6.5,'stroke-linecap':'round'},gRib))});
+var fib=[];
+for(i=0;i<6;i++)[-1,1].forEach(function(s){for(var k=0;k<5;k++)fib.push({i:i,s:s,k:k,
+  ext:el('line',{'stroke-linecap':'round'},gIC),int:el('line',{'stroke-linecap':'round'},gIC)})});
+var dia=el('path',{fill:'none',stroke:'var(--dia)','stroke-linecap':'round'},gDia);
+function arrow(p){var g=el('g',{opacity:0},p);el('path',{d:'M0 -14 L0 9 M-6.5 2 L0 10 L6.5 2',fill:'none',stroke:'var(--accent)','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'},g);return g}
+var aDia=[arrow(gArr),arrow(gArr)],aRib=[arrow(gArr),arrow(gArr)];
+function lab(g,lines,x,y,left,tx,ty,lw){
+  var t=el('text',{x:x,y:y,'class':'lbl'},g);
+  lines.forEach(function(s,j){var ts=el('tspan',{x:x,dy:j?13:0},t);ts.textContent=s});
+  if(tx!=null){var x0=left?x+(lw||62):x-4;el('line',{x1:x0,y1:y-4,x2:tx,y2:ty,'class':'ldr'},g);el('circle',{cx:tx,cy:ty,r:2.2,fill:'var(--muted)'},g)}
+}
+lab(gLab,['Atmosphere','0 cmH₂O'],cx+14,14,0,null,null);
+lab(gLab,['Trachea'],452,56,0,cx+7,52);
+lab(gLab,['Sternum'],452,134,0,cx+11,140);
+lab(gLab,['Intercostal','muscles'],452,232,0,cx+122,244);
+lab(gLab,['Diaphragm'],452,372,0,cx+98,338);
+lab(gLab,['Ribs'],8,112,1,cx-68,131);
+lab(gLab,['Lung'],8,172,1,cx-80,182);
+lab(gLab,['Abdominal','contents'],8,408,1,cx-66,404);
+function ribPts(i,s,b){var W=RIBW[i]*(1+m.ribW*b),yp=100+i*32,L=m.lift*b;
+  return [[cx+s*18,yp],[cx+s*W*1.05,yp+6-.2*L],[cx+s*W*1.15,yp+62-1.6*L],[cx+s*12,yp+46-L]]}
+function bez(p,t){var u=1-t,a=u*u*u,b=3*u*u*t,c=3*u*t*t,d=t*t*t;
+  return [a*p[0][0]+b*p[1][0]+c*p[2][0]+d*p[3][0],a*p[0][1]+b*p[1][1]+c*p[2][1]+d*p[3][1]]}
+function diaGeo(b){return {ex:124*(1+m.ribW*b),ye:352-.3*m.lift*b,yA:318+m.drop*b,yC:338+m.drop*b}}
+function hemi(s,G){return [[cx+s*G.ex,G.ye],[cx+s*G.ex*.92,G.yA-8],[cx+s*G.ex*.5,G.yA-14],[cx,G.yC]]}
+function lungGeo(b,G){return {lw:112*(1+m.ribW*.95*b),yt:108-3*b,G:G}}
+function lungD(s,Lg){
+  var lw=Lg.lw,yt=Lg.yt,G=Lg.G,exL=lw-6,yeL=G.ye-8,yA=G.yA,yC=G.yC;
+  function X(d){return cx+s*d}
+  return 'M'+X(40)+' '+yt+' C'+X(lw*.8)+' '+(yt-6)+' '+X(lw)+' '+(yt+40)+' '+X(lw)+' '+(yt+120)
+   +' C'+X(lw)+' '+(yt+170)+' '+X(lw)+' '+(yeL-30)+' '+X(exL)+' '+yeL
+   +' C'+X(exL*.92)+' '+(yA-12)+' '+X(exL*.5)+' '+(yA-18)+' '+X(12)+' '+(yC-6)
+   +' C'+X(10)+' '+(yC-40)+' '+X(12)+' 190 '+X(16)+' 150 Q'+X(18)+' 120 '+X(40)+' '+yt+' Z';
+}
+/* air particles: each one enters at breath fraction e and leaves at xt; travel takes d */
+var parts=[];
+for(i=0;i<72+22;i++){var res=i>=72,d=.35+.25*rnd();
+  parts.push({res:res,s:i%2?1:-1,jx:(rnd()-.5)*8,fx:.2+.72*rnd(),fy:.1+.72*rnd(),d:d,e:rnd()*(1-d),xt:d+rnd()*(1-d),
+    c:el('circle',{r:res?2:2.4,fill:res?'var(--muted)':'var(--air)',opacity:0},gAir)})}
+function pPos(k,u,Lg){
+  var s=k.s,G=Lg.G,j1x=cx+s*26,j1y=138,bx=cx+s*(16+k.fx*(Lg.lw-24));
+  var yb=G.yA+14+k.fx*k.fx*((G.ye-8)-(G.yA+14)),by=Lg.yt+26+k.fy*(yb-Lg.yt-36),q;
+  if(u<.28){q=u/.28;return [cx+k.jx*(1-.4*q),4+q*96]}
+  if(u<.45){q=(u-.28)/.17;return [cx+k.jx*.6*(1-q)+(j1x-cx)*q,100+(j1y-100)*q]}
+  q=(u-.45)/.55;q=q*(2-q);return [j1x+(bx-j1x)*q,j1y+(by-j1y)*q];
+}
+var act={ext:0,dia:0,int:0};
+function updFront(S,time){
+  var b=S.b,G=diaGeo(b),Lg=lungGeo(b,G),bb=m.belly*.6*b,L=m.lift*b;
+  var dL=hemi(-1,G),dR=hemi(1,G);
+  var dd='M'+dL[0]+' C'+dL[1]+' '+dL[2]+' '+dL[3]+' C'+dR[2]+' '+dR[1]+' '+dR[0];
+  dia.setAttribute('d',dd);dia.setAttribute('stroke-width',9+3*act.dia);
+  abd.setAttribute('d',dd+' L'+(cx+G.ex+8+bb)+',430 Q'+cx+','+(478+m.belly*b)+' '+(cx-G.ex-8-bb)+',430 Z');
+  stern.setAttribute('y',130-L);
+  [-1,1].forEach(function(s,j){var d=lungD(s,Lg);lung[j].setAttribute('d',d);tint[j].setAttribute('d',d)});
+  var rp=[];
+  for(var i=0;i<7;i++)[-1,1].forEach(function(s,j){var p=ribPts(i,s,b);rp[i*2+j]=p;
+    ribs[i*2+j].setAttribute('d','M'+p[0]+' C'+p[1]+' '+p[2]+' '+p[3])});
+  var es=act.ext>.5?'var(--muscle)':'var(--muscle-dim)',ew=2.2+1.8*act.ext,is=act.int>.5?'var(--muscle)':'var(--muscle-dim)';
+  fib.forEach(function(f){var j=f.s<0?0:1,a=rp[f.i*2+j],c=rp[(f.i+1)*2+j],t=.2+.1*f.k;
+    var u1=bez(a,t),u2=bez(a,t+.05),l1=bez(c,t),l2=bez(c,t+.05);
+    f.ext.setAttribute('x1',u1[0]);f.ext.setAttribute('y1',u1[1]);f.ext.setAttribute('x2',l2[0]);f.ext.setAttribute('y2',l2[1]);
+    f.ext.setAttribute('stroke',es);f.ext.setAttribute('stroke-width',ew);f.ext.setAttribute('opacity',.55+.45*act.ext);
+    f.int.setAttribute('x1',u2[0]);f.int.setAttribute('y1',u2[1]);f.int.setAttribute('x2',l1[0]);f.int.setAttribute('y2',l1[1]);
+    f.int.setAttribute('stroke',is);f.int.setAttribute('stroke-width',2.2+1.6*act.int);f.int.setAttribute('opacity',.12+.88*act.int)});
+  var alv=-m.A*S.f,tcol=alv<0?'var(--inh)':'var(--exh)',op=$('optTint').checked?Math.min(.55,Math.abs(alv)/2.2*.5):0;
+  tint.forEach(function(t){t.setAttribute('fill',tcol);t.setAttribute('opacity',op)});
+  var fa=Math.abs(S.f),dir=S.f>=0?-1:1;
+  [-1,1].forEach(function(s,j){
+    aDia[j].setAttribute('transform','translate('+(cx+s*62)+','+(G.yA+34)+') scale(1,'+(-dir)+')');aDia[j].setAttribute('opacity',fa*.9);
+    aRib[j].setAttribute('transform','translate('+(cx+s*(176+8*b))+','+(250-L)+') rotate('+(s*38)+') scale(1,'+dir+')');aRib[j].setAttribute('opacity',fa*.9)});
+  var airOn=$('optAir').checked;
+  parts.forEach(function(k,idx){
+    var u;
+    if(k.res)u=1;else{var inh=S.ph<2;u=inh?clamp((b-k.e)/k.d):clamp((b-(k.xt-k.d))/k.d)}
+    if(!airOn||u<.003){k.c.setAttribute('opacity',0);return}
+    if(!k.res&&idx>=m.n&&!k.res){k.c.setAttribute('opacity',0);return}
+    var p=pPos(k,u,Lg),w=u>.45?1.6:0;
+    k.c.setAttribute('cx',p[0]+w*Math.sin(time*2.1+k.fx*20));k.c.setAttribute('cy',p[1]+w*Math.cos(time*1.7+k.fy*20));
+    k.c.setAttribute('opacity',k.res?.55:.95)});
+}
+/* ---------- side view ---------- */
+var Sv=$('side');
+var sSp=grp(Sv),sAbd=grp(Sv),sLu=grp(Sv),sAw=grp(Sv),sRib=grp(Sv),sIC=grp(Sv),sSt=grp(Sv),sDia=grp(Sv),sArr=grp(Sv),sLab=grp(Sv);
+for(i=0;i<16;i++)el('rect',{x:50,y:88+i*22,width:24,height:17,rx:4,fill:'var(--spine)'},sSp);
+var sAbdP=el('path',{fill:'var(--belly)',stroke:'var(--belly-line)','stroke-width':1.5},sAbd);
+var sLung=el('path',{fill:'var(--lung)',stroke:'var(--pleura)','stroke-width':2.2,'stroke-linejoin':'round'},sLu);
+var sTint=el('path',{opacity:0},sLu);
+ln(118,10,118,112,10,sAw);
+var sDash=ln(118,12,118,110,2.2,sAw,'var(--air)');sDash.setAttribute('stroke-dasharray','3 7');
+var sRibs=[];for(i=0;i<6;i++)sRibs.push(el('path',{fill:'none',stroke:'var(--rib)','stroke-width':6,'stroke-linecap':'round'},sRib));
+var sFib=[];for(i=0;i<5;i++)for(var kk=0;kk<3;kk++)sFib.push({i:i,k:kk,e:el('line',{'stroke-linecap':'round'},sIC)});
+var sStB=el('line',{stroke:'var(--bone-line)','stroke-width':15,'stroke-linecap':'round'},sSt);
+var sSt1=el('line',{stroke:'var(--bone)','stroke-width':11,'stroke-linecap':'round'},sSt);
+var sDiaP=el('path',{fill:'none',stroke:'var(--dia)','stroke-linecap':'round'},sDia);
+var sAD=arrow(sArr),sAS=arrow(sArr);
+lab(sLab,['Sternum'],232,140,0,200,140);
+lab(sLab,['Lung'],232,222,0,176,222);
+lab(sLab,['Diaphragm'],232,334,0,192,342);
+lab(sLab,['Spine'],4,254,1,50,254,34);
+el('text',{x:62,y:464,'class':'lbl','text-anchor':'middle'},sLab).textContent='Back';
+el('text',{x:205,y:464,'class':'lbl','text-anchor':'middle'},sLab).textContent='Front';
+function sRibPts(i,b){var sx=190+m.sx*b,yp=104+i*40,L=m.lift*b*1.2;
+  return [[66,yp],[66+(sx-66)*.35,yp-8],[66+(sx-66)*.75,yp+40-.8*L],[sx,yp+62-L]]}
+var dashPos=0;
+function updSide(S,dt,playing,speed){
+  var b=S.b,sx=190+m.sx*b,L=m.lift*b*1.2,yD=324+m.drop*b,Fx=sx-8,Fy=346-.5*L,xf=sx-12;
+  var dd='M78,398 C88,'+(yD+20)+' 110,'+(yD-6)+' 136,'+yD+' S'+(Fx-22)+','+(yD+8)+' '+Fx+','+Fy;
+  sDiaP.setAttribute('d',dd);sDiaP.setAttribute('stroke-width',9+3*act.dia);
+  sAbdP.setAttribute('d',dd+' L'+(sx+8+m.belly*b)+','+(Fy+14)+' Q'+(sx+20+m.belly*b)+',410 '+(sx-30)+',448 L80,448 Z');
+  var ld='M84,118 Q130,92 '+(xf-20)+',112 Q'+xf+',120 '+xf+',160 L'+xf+','+(Fy-6)
+    +' C'+(Fx-22)+','+(yD+3)+' 162,'+(yD+1)+' 136,'+(yD-5)+' C110,'+(yD-11)+' 88,'+(yD+15)+' 84,392 Z';
+  sLung.setAttribute('d',ld);sTint.setAttribute('d',ld);
+  var alv=-m.A*S.f;sTint.setAttribute('fill',alv<0?'var(--inh)':'var(--exh)');
+  sTint.setAttribute('opacity',$('optTint').checked?Math.min(.55,Math.abs(alv)/2.2*.5):0);
+  var rp=[];for(var i=0;i<6;i++){rp[i]=sRibPts(i,b);var p=rp[i];sRibs[i].setAttribute('d','M'+p[0]+' C'+p[1]+' '+p[2]+' '+p[3])}
+  var es=act.ext>.5?'var(--muscle)':'var(--muscle-dim)';
+  sFib.forEach(function(f){var t=.3+.2*f.k,a=bez(rp[f.i],t),c=bez(rp[f.i+1],t+.04);
+    f.e.setAttribute('x1',a[0]);f.e.setAttribute('y1',a[1]);f.e.setAttribute('x2',c[0]);f.e.setAttribute('y2',c[1]);
+    f.e.setAttribute('stroke',es);f.e.setAttribute('stroke-width',2.2+1.8*act.ext);f.e.setAttribute('opacity',.55+.45*act.ext)});
+  [sStB,sSt1].forEach(function(s){s.setAttribute('x1',sx);s.setAttribute('x2',sx);s.setAttribute('y1',150-L);s.setAttribute('y2',372-L)});
+  var fa=Math.abs(S.f),dir=S.f>=0?-1:1;
+  sAD.setAttribute('transform','translate(112,'+(yD+36)+') scale(1,'+(-dir)+')');sAD.setAttribute('opacity',fa*.9);
+  sAS.setAttribute('transform','translate('+(sx+30)+',250) rotate(58) scale(1,'+dir+')');sAS.setAttribute('opacity',fa*.9);
+  if(playing)dashPos+=S.d*dt*speed*45;
+  sDash.setAttribute('stroke-dashoffset',-dashPos);
+  sDash.setAttribute('opacity',$('optAir').checked?.15+.85*fa:0);
+}
+/* ---------- trace chart ---------- */
+var C=$('chart'),X0=52,CW=576,cLine,cV,cP;
+function px(u){return X0+u*CW}
+function buildChart(){
+  while(C.firstChild)C.removeChild(C.firstChild);
+  var cols=['var(--inh)',null,'var(--exh)',null],names=['Inhale','Hold','Exhale','Rest'],j;
+  for(j=0;j<4;j++){
+    if(cols[j])el('rect',{x:px(BND[j]),y:14,width:(BND[j+1]-BND[j])*CW,height:182,fill:cols[j],opacity:.1},C);
+    var t=el('text',{x:px((BND[j]+BND[j+1])/2),y:208,'class':'ct','text-anchor':'middle'},C);t.textContent=names[j]}
+  function vy(v){return 92-(v-2400)/m.vol*70}
+  function py(p){return 155-p/2.2*36}
+  el('line',{x1:X0,x2:X0+CW,y1:py(0),y2:py(0),stroke:'var(--muted)','stroke-width':1,'stroke-dasharray':'4 4'},C);
+  el('line',{x1:X0,x2:X0+CW,y1:92,y2:92,stroke:'var(--line)'},C);
+  var tx=function(x,y,s,a){var e=el('text',{x:x,y:y,'class':'ct','text-anchor':a||'start'},C);e.textContent=s};
+  tx(X0,10,'Lung volume (mL)');tx(X0,112,'Alveolar pressure (cmH₂O). Dashed line = atmospheric pressure');
+  tx(X0-6,vy(2400+m.vol)+4,String(2400+m.vol),'end');tx(X0-6,95,'2400','end');
+  tx(X0-6,py(2)+4,'+2','end');tx(X0-6,py(0)+4,'0','end');tx(X0-6,py(-2)+4,'−2','end');
+  var dv='',dp='',n=240,u,S;
+  for(j=0;j<=n;j++){u=j/n;S=breath(Math.min(u,.9999));
+    dv+=(j?'L':'M')+px(u).toFixed(1)+' '+vy(2400+m.vol*S.b).toFixed(1);
+    dp+=(j?'L':'M')+px(u).toFixed(1)+' '+py(-m.A*S.f).toFixed(1)}
+  el('path',{d:dv,fill:'none',stroke:'var(--accent)','stroke-width':2.4},C);
+  el('path',{d:dp,fill:'none',stroke:'var(--ink)','stroke-width':2},C);
+  cLine=el('line',{y1:14,y2:196,stroke:'var(--ink)','stroke-width':1,opacity:.6},C);
+  cV=el('circle',{r:4.5,fill:'var(--accent)',stroke:'var(--panel)','stroke-width':1.5},C);
+  cP=el('circle',{r:4.5,fill:'var(--ink)',stroke:'var(--panel)','stroke-width':1.5},C);
+}
+function updChart(u,S){
+  var x=px(u);cLine.setAttribute('x1',x);cLine.setAttribute('x2',x);
+  cV.setAttribute('cx',x);cV.setAttribute('cy',92-m.vol*S.b/m.vol*70);
+  cP.setAttribute('cx',x);cP.setAttribute('cy',155+m.A*S.f/2.2*36);
+}
+/* ---------- narration ---------- */
+var PH=[
+ {n:'Inhalation',k:'Phase 1 of 4 · Inspiration',c:'var(--inh)',t:'Active phase. The diaphragm and external intercostals contract, chest volume rises, pressure inside the lungs drops below atmospheric and air flows in.'},
+ {n:'End of inhalation',k:'Phase 2 of 4 · Pause',c:'',t:'The chest is at its largest. Alveolar pressure is back to 0, equal to the air outside, so airflow stops for a moment.'},
+ {n:'Exhalation',k:'Phase 3 of 4 · Expiration',c:'var(--exh)',t:'Quiet exhalation is passive. The muscles relax, elastic recoil shrinks the lungs, pressure inside rises above atmospheric and air flows out.'},
+ {n:'Rest',k:'Phase 4 of 4 · Pause',c:'',t:'Lungs at resting volume. Pressures are equal, nothing flows, and the cycle is ready to repeat.'}];
+var IN=['The brain signals the diaphragm (via the phrenic nerve) and the external intercostals to contract.',
+ 'The diaphragm contracts: its dome flattens and moves down, pushing the abdominal contents down and out.',
+ 'The external intercostals lift the ribs up and out (bucket handle) and the sternum forward (pump handle).',
+ 'Chest cavity volume increases in all three dimensions.',
+ 'Pressure in the pleural space falls from about −5 to −8 cmH₂O, so the lungs are pulled outward with the chest wall.',
+ 'The lungs expand and alveolar pressure drops to about −1 cmH₂O, below atmospheric (Boyle’s law: more volume, less pressure).',
+ 'Air flows from high pressure outside, down the airways into the alveoli, until the pressures equalise.'];
+var EX=['The nerve signals stop and the inspiratory muscles relax. Quiet breathing needs no muscle effort to breathe out.',
+ 'The diaphragm relaxes and its dome rises again, pushed up by the abdominal contents.',
+ 'The ribs and sternum swing down and in as the external intercostals relax.',
+ 'Chest and lung volume fall as the lungs recoil like a stretched balloon (elastic fibres and surface tension).',
+ 'The same air now has less room, so alveolar pressure rises to about +1 cmH₂O, above atmospheric.',
+ 'Air flows out down the pressure gradient until the pressures equalise. In forced breathing the internal intercostals and abdominal muscles also contract.'];
+var lastPh=-1,lastIdx=-1,shown=-1;
+function setScript(w){$('stepsTitle').textContent=w?'Exhalation: cause and effect':'Inhalation: cause and effect';
+  var ol=$('stepList');ol.innerHTML='';(w?EX:IN).forEach(function(t){var li=document.createElement('li');li.textContent=t;ol.appendChild(li)});shown=w;lastIdx=-1}
+function sg(v,dp){var a=Math.abs(v);if(a<Math.pow(10,-dp)/2)return (0).toFixed(dp);return (v<0?'−':'+')+a.toFixed(dp)}
+function updUI(S){
+  var ph=S.ph,h;
+  if(ph!==lastPh){$('phaseKicker').textContent=PH[ph].k;h=$('phaseName');h.textContent=PH[ph].n;h.style.color=PH[ph].c||'var(--ink)';
+    $('phaseText').textContent=PH[ph].t+(ph===2&&mode==='deep'?' In deep breathing the internal intercostals also contract to pull the ribs down.':'');
+    var w=ph>=2?1:0;if(w!==shown)setScript(w);lastPh=ph}
+  var n=(ph>=2?EX:IN).length,idx=(ph===0||ph===2)?Math.min(n-1,Math.floor(S.x*n)):n-1;
+  if(idx!==lastIdx){var li=$('stepList').children;for(var i=0;i<li.length;i++)li[i].className=i<idx?'done':i===idx?'now':'';lastIdx=idx}
+  var b=S.b,alv=-m.A*S.f,pl=-5-3*m.A*b,flow=m.vol/1000*S.d;
+  $('rVol').textContent=Math.round(2400+m.vol*b);
+  $('rFlow').textContent=(flow<0?'−':'')+Math.abs(flow).toFixed(2);
+  $('rAlv').textContent=sg(alv,1);$('rPl').textContent='−'+Math.abs(pl).toFixed(1);
+  $('gAlvVal').textContent=sg(alv,1)+' cmH₂O';$('gPlVal').textContent='−'+Math.abs(pl).toFixed(1)+' cmH₂O';
+  var pc=Math.min(50,Math.abs(alv)/2*50),g=$('gAlv');
+  g.style.left=(alv<0?50-pc:50)+'%';g.style.width=pc+'%';g.style.background=alv<0?'var(--inh)':'var(--exh)';
+  $('gPl').style.width=Math.min(100,Math.abs(pl)/12*100)+'%';
+}
+/* ---------- loop and controls ---------- */
+var cyc=0,playing=true,speed=.5,stopFlag=false,last=null;
+function nextB(u){for(var i=1;i<BND.length;i++)if(BND[i]>u+1e-9)return BND[i];return 1}
+function setPlay(p){playing=p;$('play').textContent=p?'Pause':'Play'}
+function render(dt,time){
+  var u=cyc/T,S=breath(u),k=Math.min(1,dt*8);
+  var tE=S.ph===0?1:S.ph===1?.7:0,tI=(mode==='deep'&&S.ph===2)?1:0;
+  act.ext+=(tE-act.ext)*k;act.dia=act.ext;act.int+=(tI-act.int)*k;
+  updFront(S,time);updSide(S,dt,playing,speed);updChart(u,S);updUI(S);
+  var sc=$('scrub');if(document.activeElement!==sc)sc.value=Math.round(u*1000);
+}
+function frame(ts){
+  if(last==null)last=ts;var dt=Math.min(.1,(ts-last)/1000);last=ts;
+  if(playing){var u0=cyc/T;cyc+=dt*speed;var u1=cyc/T,B=nextB(u0);
+    if(u1>=B){if($('optPause').checked||stopFlag){cyc=(B>=1?0:B)*T;stopFlag=false;setPlay(false)}else if(B>=1)cyc-=T}}
+  render(dt,ts/1000);requestAnimationFrame(frame);
+}
+function setSpeed(v){speed=v;$('speed').value=v;
+  $('speedOut').textContent=v.toFixed(2)+'× · '+Math.round(T/v)+' s per breath';
+  var cs=document.querySelectorAll('#chips .chip');for(var i=0;i<cs.length;i++)cs[i].classList.toggle('on',Math.abs(parseFloat(cs[i].dataset.sp)-v)<.001)}
+$('play').addEventListener('click',function(){stopFlag=false;setPlay(!playing)});
+$('next').addEventListener('click',function(){stopFlag=true;setPlay(true)});
+$('back').addEventListener('click',function(){var u=cyc/T,S=breath(u);
+  cyc=(u-BND[S.ph]>.015?BND[S.ph]:BND[(S.ph+3)%4])*T;stopFlag=false;setPlay(false)});
+$('speed').addEventListener('input',function(){setSpeed(parseFloat(this.value))});
+document.querySelectorAll('#chips .chip').forEach(function(c){c.addEventListener('click',function(){setSpeed(parseFloat(c.dataset.sp))})});
+$('scrub').addEventListener('input',function(){cyc=this.value/1000*T});
+document.querySelectorAll('input[name=mode]').forEach(function(r){r.addEventListener('change',function(){
+  mode=this.value;m=MODES[mode];buildChart();lastPh=-1;lastIdx=-1})});
+function showLabels(){var d=$('optLabels').checked?'':'none';gLab.style.display=d;sLab.style.display=d}
+$('optLabels').addEventListener('change',showLabels);
+buildChart();setSpeed(.5);setScript(0);showLabels();
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
